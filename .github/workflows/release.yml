@@ -45,12 +45,13 @@ jobs:
         with:
           fetch-depth: 0   # Necesario para leer todos los tags existentes
 
-      # ---- 2. Instalar Python 3.11 con caché de pip ----
+      # ---- 2. Instalar Python 3.11 ----
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip   # Cachear dependencias para acelerar runs futuros
+          # Nota: no usamos cache: pip aquí porque el step de install
+          # es condicional; el cache step post-job fallaría si se omite.
 
       # ---- 3. Leer la versión desde version.py y construir el nombre del tag ----
       - name: Read version from version.py
