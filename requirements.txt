@@ -1,0 +1,4 @@
+opencv-python==4.11.0.86
+mss==10.1.0
+numpy==2.2.3
+pyinstaller==6.12.0

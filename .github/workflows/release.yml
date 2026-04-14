@@ -1,0 +1,132 @@
+# ============================================================
+# release.yml — GitHub Actions: Build y Release automático
+#
+# CUÁNDO SE EJECUTA:
+#   En cada push a la rama main.
+#
+# QUÉ HACE:
+#   1. Lee la versión desde version.py
+#   2. Comprueba si ya existe un tag Git para esa versión
+#   3. Si la versión es NUEVA:
+#      a. Instala dependencias
+#      b. Compila el ejecutable con PyInstaller + ícono
+#      c. Crea un tag Git (Vx.x.x) en el repositorio
+#      d. Publica un GitHub Release con el .exe adjunto
+#   4. Si la versión YA EXISTE: salta la compilación y el release
+#
+# CÓMO PUBLICAR UNA NUEVA VERSIÓN:
+#   1. Editar version.py → APP_VERSION = "x.x.x"
+#   2. git add version.py
+#   3. git commit -m "chore: bump version to Vx.x.x"
+#   4. git push origin main
+#   → El workflow se encarga del resto automáticamente.
+# ============================================================
+
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main   # Disparar solo en push a la rama principal
+
+# Permisos necesarios para crear tags y releases
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build EXE and publish release
+    runs-on: windows-latest   # Compilar en Windows para un EXE nativo
+
+    steps:
+      # ---- 1. Clonar el repositorio completo (con todo el historial para tags) ----
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Necesario para leer todos los tags existentes
+
+      # ---- 2. Instalar Python 3.11 con caché de pip ----
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip   # Cachear dependencias para acelerar runs futuros
+
+      # ---- 3. Leer la versión desde version.py y construir el nombre del tag ----
+      - name: Read version from version.py
+        id: ver
+        run: |
+          # Importar APP_VERSION desde el módulo y exportarla como output
+          $v   = python -c "from version import APP_VERSION; print(APP_VERSION)"
+          $tag = "V$v"
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag"   | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Version detectada: $tag"
+        shell: pwsh
+
+      # ---- 4. Verificar si el tag ya existe (evitar releases duplicados) ----
+      - name: Check if tag already exists
+        id: check
+        run: |
+          git fetch --tags   # Descargar todos los tags remotos
+          $tag = "${{ steps.ver.outputs.tag }}"
+          if (git tag -l $tag) {
+            # El tag existe → saltar compilación y release
+            "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Tag $tag ya existe — se omite el release."
+          } else {
+            # Versión nueva → continuar con el build
+            "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Version nueva $tag — se creara el release."
+          }
+        shell: pwsh
+
+      # ---- 5. Instalar dependencias de Python (solo si hay versión nueva) ----
+      - name: Install dependencies
+        if: steps.check.outputs.skip == 'false'
+        run: pip install -r requirements.txt
+
+      # ---- 6. Compilar el .exe con PyInstaller ----
+      - name: Build EXE with PyInstaller
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          pyinstaller `
+            --noconfirm `
+            --clean `
+            --onefile `
+            --windowed `
+            --name ScreenSnipRecorder `
+            --icon simplescreenrecorder_94921.ico `
+            --distpath . `
+            app.py
+          # El EXE queda en la raíz del workspace como ScreenSnipRecorder.exe
+        shell: pwsh
+
+      # ---- 7. Crear tag Git, GitHub Release y adjuntar el EXE ----
+      - name: Create GitHub Release and upload EXE
+        if: steps.check.outputs.skip == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "ScreenSnipRecorder ${{ steps.ver.outputs.tag }}"
+          body: |
+            ## ScreenSnipRecorder ${{ steps.ver.outputs.tag }}
+
+            ### Descarga rápida
+            Descarga **ScreenSnipRecorder.exe** y ejecútalo directamente.
+            No requiere Python ni ninguna instalación adicional.
+
+            ### Funcionalidades
+            - Captura de pantalla completa o por región (PNG)
+            - Grabación de video completa o por región (MP4 / AVI)
+            - Selector visual de región con overlay semitransparente
+            - Temporizador de grabación en tiempo real
+
+            ### Cambios en esta versión
+            Ver [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)
+          files: ScreenSnipRecorder.exe
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # Token automático de GitHub Actions

@@ -1,0 +1,50 @@
+# ============================================================
+# .gitignore — ScreenSnipRecorder
+# ============================================================
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# ---- Entornos virtuales ----
+venv/
+.venv/
+env/
+.env/
+ENV/
+
+# ---- Variables de entorno / secretos ----
+.env
+*.env.local
+
+# ---- PyInstaller ----
+build/          # Carpeta de trabajo temporal de PyInstaller
+dist/           # EXE generado a dist/ (no se usa, usamos --distpath .)
+*.spec          # Spec regenerado en cada build
+
+# ---- Binarios compilados ----
+# El .exe se adjunta al GitHub Release — no se versiona en git
+*.exe
+
+# ---- Capturas y grabaciones generadas por la app ----
+capturas/
+captures/
+
+# ---- Logs ----
+*.log
+
+# ---- Editores / IDEs ----
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ---- macOS ----
+.DS_Store
+
+# ---- Windows ----
+Thumbs.db
+desktop.ini
